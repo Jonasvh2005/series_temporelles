@@ -1,0 +1,215 @@
+---
+title: "TP1"
+format: html
+---
+
+# EXERCICE 1
+
+```{r}
+notten.data <- nottem
+summary(notten.data)
+```
+
+```{r}
+plot.ts(notten.data)
+# saisonnalité observée (prob de période 12 mois)
+# tendance constante
+```
+
+```{r}
+library(TSA)
+TSA::periodogram(notten.data)
+
+```
+
+```{r}
+freq <- matrix(1:6, nrow=1)/12
+time <- matrix(1:length(notten.data), ncol = 1)
+B <- cbind(cos(2*pi*time%*%freq), sin(2*pi*time%*%freq))[,-12]
+B <- as.data.frame(B)
+colnames(B) <- c('cos1','cos2','cos3','cos4','cos5','cos6','sin1','sin2','sin3','sin4','sin5')
+library(knitr)
+knitr::kable(head(B)) #Si vous voulez regarder les premières 6 lignes du tableau B
+```
+
+```{r}
+data = lm(notten.data ~ B$cos1 + B$cos2 + B$cos3 + B$cos4 + B$cos5 + B$cos6 + B$sin1 + B$sin2 + B$sin3 + B$sin4 + B$sin5)
+summary(data)
+# cos1, sin1, sin2 sont significatifs
+```
+
+```{r}
+data2 = lm(notten.data ~ B$cos1 + B$sin1 + B$sin2)
+summary(data2)
+```
+
+```{r}
+notten_saisonnier = notten.data$fitted
+notten_residus = notten.data$residuals
+```
+
+```{r}
+
+```
+
+```{r}
+
+```
+
+```{r}
+
+```
+
+# EXERCICE 2
+
+```{r}
+set.seed(2026)
+epsilon = rnorm(n=1001, mean=0, sd=1)
+mu = rnorm(n=1002, mean=0, sd=2)
+
+xt = vector("numeric", length = 1000)
+yt = vector("numeric", length = 1000)
+for (i in 1:1000) {
+  xt[i] = 3 + epsilon[i+1] + 2*epsilon[i]
+  yt[i] = mu[i]/3 - mu[i+1]/2 + mu[i+2]
+}
+zt = xt + yt
+```
+
+```{r}
+acf(xt)
+acf(yt)
+acf(zt)
+pacf(xt)
+pacf(yt)
+pacf(zt)
+```
+
+# EXERCICE 3
+
+```{r}
+set.seed(2026)
+epsilon = rnorm(n=1000, mean=0, sd=0.5)
+# On prend X0 = 0
+xt_1 = vector("numeric", length = 1000)
+xt_2 = vector("numeric", length = 1000)
+xt_3 = vector("numeric", length = 1000)
+for (i in 2:1000) {
+  xt_1[i] = 1 + 0.45*xt_1[i-1] + epsilon[i]
+  xt_2[i] = 1 + 0.95*xt_2[i-1] + epsilon[i]
+  xt_3[i] = 1 + xt_3[i-1] + epsilon[i]
+}
+```
+
+```{r}
+plot(xt_1)
+# les xt convergent rapidement vers 2 (car 1 + 0.45*2 = 2)
+plot(xt_2)
+# les xt convergent plus lentement vers 20 (car 1 + 0.95*20 = 1+19 = 20) (racine proche de 1 donc cv lente et peu stable)
+plot(xt_3)
+# les xt suivent une séries arithmétique de raison 1
+```
+
+```{r}
+acf(xt_1)
+acf(xt_2)
+acf(xt_3)
+
+# stationnaire si les racines de phi ne soient pas dans le disque unité:
+# phi = I - ϕB => racine = 1/ϕ
+# xt_1 stationnaire
+# xt_2 mais racine proche de 1, donc quasi non stationnaire
+# xt_3 pas statonnaire
+```
+
+```{r}
+behavior.estimator.AR1 <- function(X) {
+  n <- length(X)
+  hat.phi <- c(NA)
+  hat.mu <- c(NA)
+  hat.sigma2 <- c(NA)
+  for (k in 10:n) {
+    aux <- acf(X[i:k], lag.max = 2, plot = FALSE)
+    hat.phi[k] <- aux$acf[2] # Si l'on simplifie les eq de YW pour AR1
+    hat.mu[k] <- (1-hat.phi[k])*mean(X[1:k])
+    hat.sigma2[k] <- (1-hat.phi[k]**2)*var(X[1:k])
+  }
+  Parameters <- as.data.frame(cbind(hat.phi, hat.mu, hat.sigma2))
+  names(Parameters) <- c("phi", "mu", "sigma2")
+  return(Parameters)
+}
+```
+
+```{r}
+E1 <- behavior.estimator.AR1(xt_1)
+par(mfrow=c(3,1))
+plot(E1$phi, type="l", xlab="k")
+abline(h=0.45, color="red")
+
+plot(E1$mu, type="l")
+abline(h=1, color="red")
+
+plot(E1$sigma2, type="l")
+abline(h=0.5, color="red")
+```
+
+```{r}
+E1 <- behavior.estimator.AR1(xt_2)
+par(mfrow=c(3,1))
+plot(E1$phi, type="l", xlab="k")
+abline(h=0.95, color="red")
+
+plot(E1$mu, type="l")
+abline(h=1, color="red")
+
+plot(E1$sigma2, type="l")
+abline(h=0.5, color="red")
+```
+
+```{r}
+E1 <- behavior.estimator.AR1(xt_3)
+par(mfrow=c(3,1))
+plot(E1$phi, type="l", xlab="k")
+abline(h=1, color="red")
+
+plot(E1$mu, type="l")
+abline(h=1, color="red")
+
+plot(E1$sigma2, type="l")
+abline(h=0.5, color="red")
+```
+
+#EXERCICE 4
+
+```{r}
+#Xt = m + epsilon[t] + theta1*epsilon[t-1] + theta2*epsilon[t-2]
+set.seed(2026)
+theta1 = 1/2
+theta2 = -1/3
+n = 300
+bruit = rnorm(n+2)
+N = length(bruit)
+X <- 3 + bruit[-c(1,2)] + theta1*bruit[-c(1, N)] + theta2*bruit[-c(N-1, N)]
+X <- X[1:n]
+plot.ts(X)
+```
+
+```{r}
+acf(X)
+# 2 pics significatifs (qmax = 2)
+pacf(X)
+#3 pics significatifs (pmax = 3)
+#Au max, on suppose X = ARIMA(3, 2)
+```
+
+```{r}
+ma2 <- arima(X[1:200], order = c(0, 0, 2))
+ma2$coef
+ma2
+```
+
+```{r}
+ma2 <- arima(X[1:200], order = c(2, 0, 2))
+ma2$coef
+ma2
+```
